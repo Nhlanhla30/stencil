@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { logout } from "@/app/actions";
+import { getSession } from "@/lib/auth";
 import "./globals.css";
 
 const GOOGLE_FONTS =
@@ -11,7 +13,8 @@ export const metadata: Metadata = {
     "Deposits held in escrow, no-shows handled, bookings out of your DMs. The booking layer for South African tattoo artists.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const session = await getSession();
   return (
     <html lang="en">
       <head>
@@ -27,7 +30,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </Link>
             <nav className="flex items-center gap-5 font-mono text-xs text-inksoft">
               <Link href="/artists" className="hover:text-stencil">Artists</Link>
-              <Link href="/dashboard" className="hover:text-stencil">Artist dashboard</Link>
+              {session ? (
+                <>
+                  <Link href="/dashboard" className="hover:text-stencil">Dashboard</Link>
+                  <form action={logout}>
+                    <button type="submit" className="hover:text-stencil">Log out</button>
+                  </form>
+                </>
+              ) : (
+                <Link href="/login" className="hover:text-stencil">Log in</Link>
+              )}
             </nav>
           </div>
         </header>

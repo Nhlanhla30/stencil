@@ -74,8 +74,20 @@ needs a full manual click-through (no automated tests in the repo yet) — run
 request → accept → pay → confirm → complete → release plus the decline / cancel
 / no-show / late-cancel branches after any change touching it.
 
+### Auth (Phase 1b — done)
+Real Firebase Auth. Client SDK (lib/firebase-client.ts) is Auth-only — Google +
+email/password on /login; no client-side Firestore. After sign-in the ID token
+is exchanged at /api/auth/session (Origin-checked, rejects missing Origin) for
+an httpOnly/Secure/SameSite session cookie minted via createSessionCookie;
+verified server-side with verifySessionCookie(checkRevoked:true). lib/auth.ts
+exposes getSession() and requireArtist(). The `?as=` dashboard switcher is GONE.
+Onboarding (/onboarding) creates the artist with id = Auth UID and
+**active:false** (pending); flip `active` to true in the Firestore console to
+make /a/[slug] and the /artists listing go live. Ownership: dashboardAction
+passes the session UID to performArtistAction, which enforces ownership via the
+pure planArtistAction (lib/ownership.ts) inside the transaction.
+
 ### Known demo stand-ins (not production code)
-- `?as=` switcher on /dashboard is NOT auth — Firebase Auth replaces it
 - Thandi / Ruan / Lerato are seed data — remove once real profiles exist
 - Simulated checkout at /pay/[id] when YOCO_SECRET_KEY is unset
 

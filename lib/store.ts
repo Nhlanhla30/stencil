@@ -13,7 +13,8 @@
    ============================================================ */
 
 import { db } from "./firebase-admin";
-import { applyArtistAction, applyDepositPaid, newBookingRef } from "./escrow";
+import { applyDepositPaid, newBookingRef } from "./escrow";
+import { planArtistAction } from "./ownership";
 import type { Artist, ArtistAction, Booking, ClientInfo, LedgerEntry } from "./types";
 
 const BOOKING_FEE = 35; // Rand, flat, paid by client on top of deposit
@@ -112,15 +113,21 @@ export async function createBookingRequest(input: {
   return booking;
 }
 
-export async function performArtistAction(bookingId: string, action: ArtistAction): Promise<Booking> {
+export async function performArtistAction(
+  bookingId: string,
+  action: ArtistAction,
+  ownerUid: string,
+): Promise<Booking> {
   return db.runTransaction(async (tx) => {
     const ref = bookings().doc(bookingId);
     const snap = await tx.get(ref);
     if (!snap.exists) throw new Error("Booking not found");
 
-    // Pure escrow function decides the transition. If it throws (illegal
-    // transition), we throw before any write and the transaction aborts.
-    const { booking, ledger: entries } = applyArtistAction(snap.data() as Booking, action);
+    // planArtistAction asserts the signed-in UID owns this booking, THEN runs
+    // the pure escrow transition. If ownership fails or the transition is
+    // illegal it throws here — before any write — so the transaction aborts.
+    // ownerUid comes from the verified session, never from the browser.
+    const { booking, ledger: entries } = planArtistAction(snap.data() as Booking, action, ownerUid);
 
     tx.set(ref, booking);
     for (const e of entries) tx.create(ledger().doc(e.id), e); // append-only

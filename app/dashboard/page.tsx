@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { dashboardAction } from "@/app/actions";
+import { requireArtist } from "@/lib/auth";
 import { legalActions } from "@/lib/escrow";
-import { getArtists, getBookingsForArtist, getLedgerForArtist } from "@/lib/store";
+import { getBookingsForArtist, getLedgerForArtist } from "@/lib/store";
 import type { ArtistAction, Booking, BookingStatus } from "@/lib/types";
 
-/* NOTE: No auth in this MVP — the ?as= switcher stands in for login.
-   Firebase Auth is the first thing to add before real artists use this. */
+/* Auth is real now: requireArtist() resolves the signed-in artist from the
+   session cookie (redirecting to /login or /onboarding as needed). The old
+   ?as= demo switcher is gone — this page only ever shows the owner's data. */
 
 const STATUS_LABEL: Record<BookingStatus, string> = {
   requested: "New request",
@@ -85,10 +87,8 @@ function BookingCard({ b }: { b: Booking }) {
   );
 }
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ as?: string }> }) {
-  const { as } = await searchParams;
-  const artists = await getArtists();
-  const me = artists.find((a) => a.slug === as) ?? artists[0];
+export default async function Dashboard() {
+  const { artist: me } = await requireArtist();
   const bookings = await getBookingsForArtist(me.id);
   const ledger = await getLedgerForArtist(me.id);
 
@@ -108,18 +108,25 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <h1 className="font-head text-4xl font-extrabold uppercase">Artist dashboard</h1>
           <div className="mt-1 text-sm text-inksoft">
             {me.name} · {me.studio} · your booking link:{" "}
-            <Link href={`/a/${me.slug}`} className="font-mono text-stencil underline">/a/{me.slug}</Link>
+            {me.active ? (
+              <Link href={`/a/${me.slug}`} className="font-mono text-stencil underline">/a/{me.slug}</Link>
+            ) : (
+              <span className="font-mono">/a/{me.slug}</span>
+            )}
           </div>
         </div>
-        <div className="font-mono text-xs text-inksoft">
-          Demo login — view as:{" "}
-          {artists.map((a) => (
-            <Link key={a.id} href={`/dashboard?as=${a.slug}`} className={`ml-2 underline ${a.id === me.id ? "text-stencil" : ""}`}>
-              {a.name.split(" ")[0]}
-            </Link>
-          ))}
-        </div>
       </div>
+
+      {!me.active && (
+        <div className="mt-6 border-2 border-flashred bg-paperdeep p-4">
+          <div className="font-head text-lg font-bold uppercase text-flashred">Pending approval</div>
+          <p className="mt-1 text-sm leading-relaxed text-ink">
+            Your account is under review. Your public booking link{" "}
+            <span className="font-mono">/a/{me.slug}</span> and your spot in the artist directory stay
+            hidden until Stencil approves you — you can still set up and manage bookings here in the meantime.
+          </p>
+        </div>
+      )}
 
       {/* Money strip */}
       <div className="mt-6 grid gap-4 sm:grid-cols-3">

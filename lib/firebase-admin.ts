@@ -8,6 +8,7 @@ import "server-only";
 
 import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
+import { getAuth, type Auth } from "firebase-admin/auth";
 
 function readServiceAccount() {
   const projectId = process.env.FIREBASE_PROJECT_ID;
@@ -36,6 +37,7 @@ function readServiceAccount() {
 const globalForFirebase = globalThis as unknown as {
   firebaseApp?: App;
   firestore?: Firestore;
+  auth?: Auth;
 };
 
 function getApp(): App {
@@ -65,3 +67,12 @@ function getDb(): Firestore {
 }
 
 export const db: Firestore = getDb();
+
+function getAdminAuth(): Auth {
+  if (globalForFirebase.auth) return globalForFirebase.auth;
+  const adminAuth = getAuth(getApp());
+  globalForFirebase.auth = adminAuth;
+  return adminAuth;
+}
+
+export const auth: Auth = getAdminAuth();
